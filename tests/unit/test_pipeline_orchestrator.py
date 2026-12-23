@@ -227,3 +227,39 @@ def test_mmseqs2_aligner_changes_paths(tmp_path: Path):
     align_cmd = " ".join(plan[PipelineStep.ALIGN].argv)
     assert "mmseqs2" in align_cmd
     assert str(layout.alignment(Aligner.MMSEQS2)) in align_cmd
+
+
+def _extracting_config(tmp_path: Path) -> PipelineConfig:
+    """Config that runs the kraken2 steps itself."""
+    genomes = tmp_path / "genomes"
+    genomes.mkdir()
+    (genomes / "GCF_1.fna").write_text(">c1\nACGT\n")
+    r1 = tmp_path / "sample_R1.fastq.gz"
+    r1.write_bytes(b"fake")
+    db = tmp_path / "krakendb"
+    db.mkdir()
+    return PipelineConfig(
+        genomes_dir=genomes,
+        reads_1=r1,
+        kraken_db=db,
+        family_taxid=119060,
+        output_dir=tmp_path / "out",
+    )
+
+
+def test_include_unclassified_reaches_kraken_extract(tmp_path: Path):
+    """The opt-in flag must propagate to the extraction step argv."""
+    cfg = _extracting_config(tmp_path).model_copy(
+        update={"include_unclassified": True}
+    )
+    plan = {s.step: s for s in Pipeline(cfg, PipelineLayout(root=cfg.output_dir)).plan()}
+
+    assert "--include-unclassified" in plan[PipelineStep.KRAKEN_EXTRACT].argv
+
+
+def test_include_unclassified_defaults_off(tmp_path: Path):
+    cfg = _extracting_config(tmp_path)
+    plan = {s.step: s for s in Pipeline(cfg, PipelineLayout(root=cfg.output_dir)).plan()}
+
+    assert cfg.include_unclassified is False
+    assert "--include-unclassified" not in plan[PipelineStep.KRAKEN_EXTRACT].argv

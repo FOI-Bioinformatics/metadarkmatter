@@ -108,6 +108,9 @@ mdm download genomes fetch --accessions genomes.tsv --output-dir genomes/
 mdm kraken2 classify --reads-1 sample_R1.fastq.gz --kraken-db db/ --output kraken_out/
 mdm kraken2 extract --kraken-output kraken_out/sample.kraken \
   --reads-1 sample_R1.fastq.gz --taxid 34064 --output extraction/
+#    Reads from novel genera are often left unclassified by Kraken2 and are
+#    dropped here. Add --include-unclassified to keep them (slower alignment;
+#    off-target reads are flagged by family validation at classification).
 
 # 3. Build BLAST database and align.
 #    Default --task is blastn (word_size 7), tuned for divergent recruitment
@@ -149,7 +152,7 @@ walkthrough.
 | `download genomes list` | Query GTDB for family genomes (creates metadata) |
 | `download genomes fetch` | Download genomes from NCBI |
 | `kraken2 classify` | Run Kraken2 classification |
-| `kraken2 extract` | Extract reads for target taxid |
+| `kraken2 extract` | Extract reads for target taxid (`--include-unclassified` keeps novel-genus candidates) |
 | `blast makedb` | Build BLAST database (standardizes headers) |
 | `blast align` | Run competitive BLAST alignment |
 | `mmseqs2 makedb` | Build MMseqs2 database (for large datasets) |

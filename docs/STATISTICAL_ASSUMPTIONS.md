@@ -286,6 +286,33 @@ byte-identical `score classify` output across two runs.
 non-deterministic across runs due to multi-threading; pin tool versions
 and thread counts when bit-identical reruns are required.
 
+## 12b. Taxonomic pre-filtering retains the reads of interest
+
+**Assumption.** Restricting a sample to the target family with
+`kraken2 extract --taxid` keeps the reads that carry the novelty signal.
+
+**Source.** Convenience: the family filter bounds alignment cost and removes
+host and off-target reads.
+
+**Failure mode.** Kraken2 assigns a read to the lowest common ancestor of its
+k-mer matches. A read from a novel genus shares few exact k-mers with any
+reference in the family, so it is commonly left unclassified (taxid 0) or
+placed at a rank above family. The family filter then discards exactly the
+reads the classifier exists to find, and the surviving sample is biased
+toward known taxa. The magnitude depends on the Kraken2 database and the
+divergence of the novel lineage, and has not been quantified on a labelled
+corpus. Note that the leave-one-out benchmark in
+`CLADE_NOVELTY_VALIDATION.md` aligns simulated reads directly and so does
+not exercise this step: its recall figures are unaffected by this bias and
+do not bound it.
+
+**Mitigation.** `kraken2 extract --include-unclassified` (and
+`mdm run pipeline/cohort --include-unclassified`) retains taxid-0 reads;
+`--include-parents` additionally retains reads assigned at higher ranks, up
+to root. Both increase alignment cost. Reads matching outside the reference
+family are flagged by family validation (section 9) rather than silently
+called novel.
+
 ## 13. Per-genome labels map cleanly to per-read (N, U) clusters
 
 **Assumption (the load-bearing one for calibration).** A read drawn
