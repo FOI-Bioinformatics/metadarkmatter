@@ -1,7 +1,7 @@
 # Metadarkmatter
 
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
 ANI-weighted placement uncertainty for detecting novel microbial diversity in environmental eDNA samples.
@@ -98,6 +98,9 @@ mdm download genomes fetch --accessions genomes.tsv --output-dir genomes/
 mdm kraken2 classify --reads-1 sample_R1.fastq.gz --kraken-db db/ --output kraken_out/
 mdm kraken2 extract --kraken-output kraken_out/sample.kraken \
   --reads-1 sample_R1.fastq.gz --taxid 119060 --output extraction/
+#    Reads from novel genera are often left unclassified by Kraken2 and are
+#    then dropped here. Add --include-unclassified to keep them (slower
+#    alignment; family validation flags the off-target ones).
 
 # 3. Build BLAST database and align.
 #    Default --task is blastn (word_size 7), tuned for divergent recruitment
@@ -137,9 +140,9 @@ walkthrough.
 | `download genomes list` | Query GTDB for family genomes (creates metadata) |
 | `download genomes fetch` | Download genomes from NCBI |
 | `kraken2 classify` | Run Kraken2 classification |
-| `kraken2 extract` | Extract reads for target taxid |
+| `kraken2 extract` | Extract reads for target taxid (`--include-unclassified` keeps novel-genus candidates) |
 | `blast makedb` | Build BLAST database (standardizes headers) |
-| `blast align` | Run competitive BLAST alignment |
+| `blast align` | Run competitive BLAST alignment (single-end; use MMseqs2 for paired-end) |
 | `mmseqs2 makedb` | Build MMseqs2 database (for large datasets) |
 | `mmseqs2 search` | MMseqs2 search (supports paired-end) |
 | `blastx align` | Protein-level alignment with Diamond |
@@ -272,4 +275,4 @@ Contributions are welcome! Please:
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file for details.
+GNU General Public License v3.0 or later - see [LICENSE](LICENSE) for the full text.
