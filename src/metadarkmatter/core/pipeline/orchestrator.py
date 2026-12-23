@@ -280,6 +280,8 @@ class Pipeline:
         ]
         if cfg.reads_2:
             ke_argv += ["--reads-2", str(cfg.reads_2)]
+        if cfg.include_unclassified:
+            ke_argv += ["--include-unclassified"]
         steps.append(
             _Step(
                 step=PipelineStep.KRAKEN_EXTRACT,
@@ -312,6 +314,14 @@ class Pipeline:
         )
 
         # 5. Align extracted reads.
+        if cfg.aligner == Aligner.BLAST and cfg.reads_2 is not None:
+            # BLAST wrappers take a single query file, so the reverse mates
+            # never reach the classifier. Say so rather than halving the read
+            # count silently.
+            self._log(
+                "[warning] aligner=blast is single-end: the reverse reads (R2) "
+                "will not be aligned. Use --aligner mmseqs2 to align both mates."
+            )
         if cfg.aligner == Aligner.BLAST:
             align_argv = [
                 *MDM_INVOCATION, "blast", "align",

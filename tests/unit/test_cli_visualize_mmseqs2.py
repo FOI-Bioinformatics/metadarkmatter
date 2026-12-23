@@ -1474,6 +1474,85 @@ class TestConcatenatePairedReads:
         # FASTA: 2 lines per read, 4 reads total
         assert count == 4
 
+    @staticmethod
+    def _headers(path):
+        return [
+            line.split()[0]
+            for line in path.read_text().splitlines()
+            if line.startswith(("@", ">")) and not line.startswith("@@")
+        ]
+
+    def test_shared_mate_ids_become_unique(self, temp_dir):
+        """SRA-style mates share the first header token; suffixes keep them apart.
+
+        The classifier groups hits by qseqid, so identical mate IDs would
+        silently pool both mates into a single read.
+        """
+        from rich.console import Console
+
+        from metadarkmatter.cli.mmseqs2 import _concatenate_paired_reads
+
+        r1 = temp_dir / "reads_R1.fastq"
+        r2 = temp_dir / "reads_R2.fastq"
+        r1.write_text(
+            "@SRR1.1 1 length=4\nACGT\n+SRR1.1 1 length=4\nIIII\n"
+            "@SRR1.2 2 length=4\nGGGG\n+\n@III\n"
+        )
+        r2.write_text(
+            "@SRR1.1 1 length=4\nTTTT\n+SRR1.1 1 length=4\nIIII\n"
+            "@SRR1.2 2 length=4\nCCCC\n+\n@III\n"
+        )
+        output_path = temp_dir / "combined.fastq"
+        count = _concatenate_paired_reads(r1, r2, output_path, Console(), quiet=True)
+
+        lines = output_path.read_text().splitlines()
+        assert count == 4
+        assert lines[0::4] == [
+            "@SRR1.1/1 1 length=4",
+            "@SRR1.2/1 2 length=4",
+            "@SRR1.1/2 1 length=4",
+            "@SRR1.2/2 2 length=4",
+        ]
+        # Sequence, separator and quality lines (including a quality line
+        # starting with '@') are passed through unchanged.
+        assert lines[1::4] == ["ACGT", "GGGG", "TTTT", "CCCC"]
+        assert lines[3::4] == ["IIII", "@III", "IIII", "@III"]
+
+    def test_existing_mate_suffixes_not_doubled(self, temp_dir):
+        """Legacy Illumina '/1' '/2' suffixes are kept as they are."""
+        from rich.console import Console
+
+        from metadarkmatter.cli.mmseqs2 import _concatenate_paired_reads
+
+        r1 = temp_dir / "reads_R1.fastq"
+        r2 = temp_dir / "reads_R2.fastq"
+        r1.write_text("@readA/1\nACGT\n+\nIIII\n")
+        r2.write_text("@readA/2\nTTTT\n+\nIIII\n")
+        output_path = temp_dir / "combined.fastq"
+        _concatenate_paired_reads(r1, r2, output_path, Console(), quiet=True)
+
+        assert self._headers(output_path) == ["@readA/1", "@readA/2"]
+
+    def test_multiline_fasta_and_mixed_compression(self, temp_dir):
+        """Read count is per record, and each file's compression is detected."""
+        from rich.console import Console
+
+        from metadarkmatter.cli.mmseqs2 import _concatenate_paired_reads
+
+        r1 = temp_dir / "reads_R1.fasta.gz"
+        r2 = temp_dir / "reads_R2.fasta"
+        with gzip.open(r1, "wt") as fh:
+            fh.write(">frag1 desc\nACGT\nACGT\n>frag2\nGG\nGG\nGG\n")
+        r2.write_text(">frag1 desc\nTTTT\nTTTT\n>frag2\nCC\nCC\nCC\n")
+        output_path = temp_dir / "combined.fasta"
+        count = _concatenate_paired_reads(r1, r2, output_path, Console(), quiet=True)
+
+        assert count == 4
+        assert self._headers(output_path) == [
+            ">frag1/1", ">frag2/1", ">frag1/2", ">frag2/2",
+        ]
+        assert "ACGT\nACGT" in output_path.read_text()
+
 
 # =============================================================================
 # MMseqs2: _check_mmseqs2_available unit tests

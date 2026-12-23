@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import contextlib
 import gzip
+import itertools
 from pathlib import Path
+from typing import IO
 
 import typer
 from rich.console import Console
@@ -252,9 +254,13 @@ def _concatenate_paired_reads(
 ) -> int:
     """Concatenate paired-end reads into a single file for MMseqs2.
 
-    MMseqs2 does not have native paired-end support, so reads are concatenated
-    and searched independently. This is the standard approach recommended by
-    the MMseqs2 community.
+    MMseqs2 has no native paired-end mode, so both mates are searched as
+    independent queries. Mates usually share the first header token
+    (SRA and Casava 1.8+ headers), and the classifier groups hits by that
+    token, so each mate ID is given a ``/1`` or ``/2`` suffix to keep the
+    mates apart. IDs that already end in the matching suffix are left
+    unchanged. Compression (gzip magic bytes) and format (FASTA or
+    four-line FASTQ) are detected per file.
 
     Args:
         reads_1: Forward reads file (FASTA/FASTQ, optionally gzipped)
@@ -266,42 +272,55 @@ def _concatenate_paired_reads(
     Returns:
         Total number of reads combined from both files
     """
-    import shutil
-
     out = QuietConsole(console, quiet=quiet)
+    out.print("  [dim]Concatenating paired-end reads (mate IDs suffixed /1, /2)...[/dim]")
 
-    # Determine if input is gzipped
-    is_gzipped = str(reads_1).lower().endswith((".gz", ".gzip"))
-
-    out.print("  [dim]Concatenating paired-end reads...[/dim]")
-
-    if is_gzipped:
-        # For gzipped input, decompress and concatenate
-        with output_path.open("wb") as out_f:
-            for reads_file in [reads_1, reads_2]:
-                with gzip.open(reads_file, "rb") as in_f:
-                    shutil.copyfileobj(in_f, out_f)
-    else:
-        # For plain input, just concatenate
-        with output_path.open("wb") as out_f:
-            for reads_file in [reads_1, reads_2]:
-                with reads_file.open("rb") as in_f:
-                    shutil.copyfileobj(in_f, out_f)
-
-    # Count reads (FASTQ has 4 lines per read, FASTA has 2)
-    is_fastq = any(
-        str(reads_1).lower().endswith(ext)
-        for ext in [".fastq", ".fq", ".fastq.gz", ".fq.gz"]
-    )
-    lines_per_read = 4 if is_fastq else 2
-
-    with output_path.open("rb") as f:
-        line_count = sum(1 for _ in f)
-    read_count = line_count // lines_per_read
+    read_count = 0
+    with output_path.open("w") as out_f:
+        for mate, reads_file in ((1, reads_1), (2, reads_2)):
+            read_count += _write_mate_records(reads_file, mate, out_f)
 
     out.print(f"  [dim]Combined {read_count:,} reads from paired-end files[/dim]")
 
     return read_count
+
+
+def _suffix_mate_header(header: str, mate: int) -> str:
+    """Return a FASTA/FASTQ header line whose ID token ends in ``/<mate>``."""
+    marker, rest = header[0], header[1:].rstrip("\r\n")
+    read_id, sep, description = rest.partition(" ")
+    if not read_id.endswith(f"/{mate}"):
+        read_id = f"{read_id}/{mate}"
+    return f"{marker}{read_id}{sep}{description}\n"
+
+
+def _open_reads(reads_file: Path) -> IO[str]:
+    """Open a reads file in text mode, decompressing gzip by magic bytes."""
+    with reads_file.open("rb") as probe:
+        is_gzipped = probe.read(2) == b"\x1f\x8b"
+    if is_gzipped:
+        return gzip.open(reads_file, "rt", encoding="utf-8", errors="replace")
+    return reads_file.open("rt", encoding="utf-8", errors="replace")
+
+
+def _write_mate_records(reads_file: Path, mate: int, out_f: IO[str]) -> int:
+    """Copy one mate file to ``out_f`` with suffixed IDs; return the record count."""
+    count = 0
+    with _open_reads(reads_file) as handle:
+        first = handle.readline()
+        if not first:
+            return 0
+        # Four-line FASTQ: only the first line of each record is a header,
+        # and quality lines may also begin with '@'. FASTA: every '>' line.
+        is_fastq = first.startswith("@")
+        for line_no, line in enumerate(itertools.chain([first], handle)):
+            is_header = line_no % 4 == 0 if is_fastq else line.startswith(">")
+            if is_header:
+                out_f.write(_suffix_mate_header(line, mate))
+                count += 1
+            else:
+                out_f.write(line if line.endswith("\n") else line + "\n")
+    return count
 
 
 @app.command(name="search")
