@@ -36,6 +36,9 @@ mdm kraken2 classify --reads-1 sample_R1.fastq.gz --reads-2 sample_R2.fastq.gz \
   --kraken-db db/ --output kraken_out/
 mdm kraken2 extract --kraken-output kraken_out/sample.kraken --reads-1 sample_R1.fastq.gz \
   --reads-2 sample_R2.fastq.gz --taxid 34064 --output extraction/
+#    Kraken2's LCA leaves many novel-genus reads unclassified, and they are
+#    dropped here; --include-unclassified (also on run pipeline/cohort) keeps
+#    taxid-0 reads, --include-parents keeps higher-rank ones.
 
 # 3. Compute ANI matrix (--backend auto prefers skani, falls back to fastANI).
 mdm ani compute --genomes genomes/ --output ani_matrix.csv --threads 16

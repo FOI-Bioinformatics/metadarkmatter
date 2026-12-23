@@ -480,6 +480,8 @@ class Pipeline:
         ]
         if cfg.reads_2:
             ke_argv += ["--reads-2", str(cfg.reads_2)]
+        if cfg.include_unclassified:
+            ke_argv += ["--include-unclassified"]
         if cfg.max_read_pairs is not None:
             ke_argv += ["--max-read-pairs", str(cfg.max_read_pairs)]
             # Resolve the seed here so a changed METADARKMATTER_SEED changes

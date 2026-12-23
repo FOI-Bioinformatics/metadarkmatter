@@ -10,6 +10,21 @@ Production-readiness and UX hardening pass.
 
 ### Added
 
+- `kraken2 extract --include-unclassified` (also on `run pipeline` and
+  `run cohort`) retains Kraken2-unclassified reads (taxid 0), which often
+  carry the novel-genus signal that the family filter discards, plus an
+  `--include-parents` passthrough for reads assigned at higher ranks. Both
+  are opt-in; default behaviour is unchanged. The bias and its mitigation
+  are documented in `docs/STATISTICAL_ASSUMPTIONS.md` section 12b.
+- `docs/FUNCTIONALITY_AUDIT.md` - functionality audit, gap analysis and
+  SWOT against `0e6d646`.
+
+### Fixed
+
+- Licence metadata contradicted the `LICENSE` file: `pyproject.toml`, the
+  README badge and the README licence section claimed MIT while `LICENSE`
+  is GPL-3.0. All metadata now states GPL-3.0-or-later.
+
 - Optional read subsampling after Kraken2 extraction.
   `kraken2 extract --max-read-pairs N` (with `--seed`, default
   `METADARKMATTER_SEED` or 42) randomly keeps at most N read pairs in place,

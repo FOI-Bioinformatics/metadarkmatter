@@ -278,6 +278,26 @@ def extract_reads(
         "--include-children/--exact-match",
         help="Include reads from child taxa (default) or exact match only",
     ),
+    include_unclassified: bool = typer.Option(
+        False,
+        "--include-unclassified",
+        help=(
+            "Also extract Kraken2-unclassified reads (taxid 0). Reads from "
+            "novel genera often fail to classify, so the default filter "
+            "biases the sample against the novelty this tool looks for. "
+            "Costs alignment time; reads matching outside the reference "
+            "family are flagged by family validation at classification."
+        ),
+    ),
+    include_parents: bool = typer.Option(
+        False,
+        "--include-parents",
+        help=(
+            "Also extract reads assigned to ancestor taxa of the target. "
+            "KrakenTools walks the report to the root, so this includes "
+            "reads assigned at every higher rank, root included."
+        ),
+    ),
     skip_if_exists: bool = typer.Option(
         False,
         "--skip-if-exists",
@@ -409,9 +429,14 @@ def extract_reads(
     if reads_2:
         out.print(f"  Reverse reads: {reads_2}")
 
+    # KrakenTools accepts several taxids; unclassified reads carry taxid 0.
+    extract_taxid: int | list[int] = [taxid, 0] if include_unclassified else taxid
+
     out.print("\n[bold]Parameters:[/bold]")
     out.print(f"  Target TaxID:     {taxid}")
     out.print(f"  Include children: {include_children}")
+    out.print(f"  Include unclassified: {include_unclassified}")
+    out.print(f"  Include parents:  {include_parents}")
 
     # Parse Kraken report to show expected reads
     if not (dry_run or is_dry_run()):
@@ -442,10 +467,11 @@ def extract_reads(
             kraken_report=kraken_report,
             reads_1=reads_1,
             reads_2=reads_2,
-            taxid=taxid,
+            taxid=extract_taxid,
             output_1=temp_r1,
             output_2=temp_r2,
             include_children=include_children,
+            include_parents=include_parents,
             dry_run=True,
         )
         console.print(f"[dim]Command: {result.command_string}[/dim]")
@@ -463,10 +489,11 @@ def extract_reads(
                 kraken_report=kraken_report,
                 reads_1=reads_1,
                 reads_2=reads_2,
-                taxid=taxid,
+                taxid=extract_taxid,
                 output_1=temp_r1,
                 output_2=temp_r2,
                 include_children=include_children,
+                include_parents=include_parents,
             )
         except ToolExecutionError as e:
             console.print(f"\n[red]Extraction failed:[/red]\n{e.message}")
