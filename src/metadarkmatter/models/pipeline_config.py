@@ -96,6 +96,14 @@ class PipelineConfig(BaseModel):
     threads: int = Field(default=8, ge=1, description="Threads passed to each tool step.")
 
     # Optional stage toggles
+    include_unclassified: bool = Field(
+        default=False,
+        description=(
+            "Pass --include-unclassified to kraken2 extract, retaining "
+            "Kraken2-unclassified reads (taxid 0), which often carry the "
+            "novel-genus signal."
+        ),
+    )
     compute_aai: bool = Field(default=False, description="Also compute an AAI matrix.")
     report: bool = Field(default=True, description="Generate the HTML report at the end.")
 

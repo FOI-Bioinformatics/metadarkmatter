@@ -363,6 +363,96 @@ class TestKraken2Extract:
         assert result.exit_code == 0
         assert "DRY RUN" in result.output
 
+    def test_extract_include_unclassified_adds_taxid_zero(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        """Novel-genus reads often land in Kraken2's unclassified bin (taxid 0).
+
+        --include-unclassified must add taxid 0 to the extraction so those
+        reads reach the classifier.
+        """
+        kraken_out = tmp_path / "sample.kraken"
+        kraken_out.write_text("C\tread1\t262\t150\t262:150")
+        kreport = tmp_path / "sample.kreport"
+        kreport.write_text("100.00\t1000\t0\tR\t1\troot\n")
+        reads = tmp_path / "reads_R1.fastq.gz"
+        reads.write_text("@read1\nACGT\n+\nIIII\n")
+        output_dir = tmp_path / "extracted"
+
+        captured: dict[str, object] = {}
+
+        def fake_run(**kwargs):
+            captured.update(kwargs)
+            return _make_tool_result()
+
+        with (
+            patch(
+                "metadarkmatter.cli.kraken2.ExtractKrakenReads.check_available",
+                return_value=True,
+            ),
+            patch(
+                "metadarkmatter.cli.kraken2.ExtractKrakenReads.run",
+                side_effect=fake_run,
+            ),
+        ):
+            result = runner.invoke(
+                app,
+                [
+                    "kraken2", "extract",
+                    "--kraken-output", str(kraken_out),
+                    "--reads-1", str(reads),
+                    "--taxid", "262",
+                    "--output", str(output_dir),
+                    "--include-unclassified",
+                    "--dry-run",
+                ],
+            )
+
+        assert result.exit_code == 0
+        assert captured["taxid"] == [262, 0]
+
+    def test_extract_default_excludes_unclassified(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        """The default stays a plain single-taxid extraction."""
+        kraken_out = tmp_path / "sample.kraken"
+        kraken_out.write_text("C\tread1\t262\t150\t262:150")
+        kreport = tmp_path / "sample.kreport"
+        kreport.write_text("100.00\t1000\t0\tR\t1\troot\n")
+        reads = tmp_path / "reads_R1.fastq.gz"
+        reads.write_text("@read1\nACGT\n+\nIIII\n")
+
+        captured: dict[str, object] = {}
+
+        def fake_run(**kwargs):
+            captured.update(kwargs)
+            return _make_tool_result()
+
+        with (
+            patch(
+                "metadarkmatter.cli.kraken2.ExtractKrakenReads.check_available",
+                return_value=True,
+            ),
+            patch(
+                "metadarkmatter.cli.kraken2.ExtractKrakenReads.run",
+                side_effect=fake_run,
+            ),
+        ):
+            result = runner.invoke(
+                app,
+                [
+                    "kraken2", "extract",
+                    "--kraken-output", str(kraken_out),
+                    "--reads-1", str(reads),
+                    "--taxid", "262",
+                    "--output", str(tmp_path / "extracted"),
+                    "--dry-run",
+                ],
+            )
+
+        assert result.exit_code == 0
+        assert captured["taxid"] == 262
+
     def test_extract_skip_if_exists(
         self, runner: CliRunner, tmp_path: Path
     ) -> None:

@@ -52,6 +52,13 @@ def run_pipeline(
     kraken_db: Path | None = typer.Option(
         None, "--kraken-db", help="Kraken2 database directory.", file_okay=False,
     ),
+    include_unclassified: bool = typer.Option(
+        False, "--include-unclassified",
+        help=(
+            "Keep Kraken2-unclassified reads (taxid 0) during extraction; "
+            "reads from novel genera often fail to classify."
+        ),
+    ),
     genomes: Path | None = typer.Option(
         None, "--genomes", "-g", help="Pre-downloaded reference genomes dir (skips download).",
         file_okay=False,
@@ -108,6 +115,7 @@ def run_pipeline(
         "reads_1": reads_1,
         "reads_2": reads_2,
         "kraken_db": kraken_db,
+        "include_unclassified": include_unclassified,
         "genomes_dir": genomes,
         "kraken_output": kraken_output,
         "extracted_reads_1": extracted_reads_1,

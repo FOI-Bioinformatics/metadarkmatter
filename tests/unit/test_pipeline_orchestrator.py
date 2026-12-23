@@ -226,3 +226,68 @@ def test_mmseqs2_aligner_changes_paths(tmp_path: Path):
     align_cmd = " ".join(plan[PipelineStep.ALIGN].argv)
     assert "mmseqs2" in align_cmd
     assert str(layout.alignment(Aligner.MMSEQS2)) in align_cmd
+
+
+def _paired_config(tmp_path: Path, aligner: Aligner) -> PipelineConfig:
+    """Config that runs kraken extraction, so paired R2 reaches the align step."""
+    genomes = tmp_path / "genomes"
+    genomes.mkdir()
+    (genomes / "GCF_1.fna").write_text(">c1\nACGT\n")
+    r1 = tmp_path / "sample_R1.fastq.gz"
+    r2 = tmp_path / "sample_R2.fastq.gz"
+    r1.write_bytes(b"fake")
+    r2.write_bytes(b"fake")
+    db = tmp_path / "krakendb"
+    db.mkdir()
+    return PipelineConfig(
+        genomes_dir=genomes,
+        reads_1=r1,
+        reads_2=r2,
+        kraken_db=db,
+        family_taxid=119060,
+        aligner=aligner,
+        output_dir=tmp_path / "out",
+    )
+
+
+def test_blast_paired_input_warns_that_r2_is_unused(tmp_path: Path):
+    """BLAST is single-end; dropping R2 silently would halve the read count."""
+    cfg = _paired_config(tmp_path, Aligner.BLAST)
+    messages: list[str] = []
+    pipeline = Pipeline(cfg, PipelineLayout(root=cfg.output_dir), log=messages.append)
+
+    align = {s.step: s for s in pipeline.plan()}[PipelineStep.ALIGN]
+
+    assert "--query-2" not in align.argv
+    warning = "\n".join(m for m in messages if "R2" in m or "reverse" in m)
+    assert warning, f"no paired-end warning emitted; got {messages}"
+    assert "mmseqs2" in warning.lower()
+
+
+def test_mmseqs2_paired_input_passes_both_mates_without_warning(tmp_path: Path):
+    cfg = _paired_config(tmp_path, Aligner.MMSEQS2)
+    messages: list[str] = []
+    pipeline = Pipeline(cfg, PipelineLayout(root=cfg.output_dir), log=messages.append)
+
+    align = {s.step: s for s in pipeline.plan()}[PipelineStep.ALIGN]
+
+    assert "--query-2" in align.argv
+    assert not [m for m in messages if "R2" in m or "reverse" in m]
+
+
+def test_include_unclassified_reaches_kraken_extract(tmp_path: Path):
+    """Opt-in flag must propagate to the extraction step argv."""
+    cfg = _paired_config(tmp_path, Aligner.MMSEQS2).model_copy(
+        update={"include_unclassified": True}
+    )
+    plan = {s.step: s for s in Pipeline(cfg, PipelineLayout(root=cfg.output_dir)).plan()}
+
+    assert "--include-unclassified" in plan[PipelineStep.KRAKEN_EXTRACT].argv
+
+
+def test_include_unclassified_defaults_off(tmp_path: Path):
+    cfg = _paired_config(tmp_path, Aligner.MMSEQS2)
+    plan = {s.step: s for s in Pipeline(cfg, PipelineLayout(root=cfg.output_dir)).plan()}
+
+    assert cfg.include_unclassified is False
+    assert "--include-unclassified" not in plan[PipelineStep.KRAKEN_EXTRACT].argv

@@ -178,10 +178,13 @@ class ExtractKrakenReads(ExternalTool):
             cmd.extend(["-s2", str(reads_2)])
 
         # Taxonomic ID(s)
+        # KrakenTools declares -t with nargs='+', so every ID must be its own
+        # argv element; a joined "0 1224" string reaches int() and raises.
         if isinstance(taxid, int):
             cmd.extend(["-t", str(taxid)])
         else:
-            cmd.extend(["-t", " ".join(str(t) for t in taxid)])
+            cmd.append("-t")
+            cmd.extend(str(t) for t in taxid)
 
         # Options
         if include_children:

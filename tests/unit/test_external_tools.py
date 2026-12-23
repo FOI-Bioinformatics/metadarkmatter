@@ -225,6 +225,50 @@ class TestExtractKrakenReadsCommandBuilding:
 
         assert "--include-children" in cmd
 
+    def test_multiple_taxids_are_separate_argv_elements(self):
+        """KrakenTools declares -t with nargs='+', so IDs must not be joined.
+
+        A single "0 1224" element would reach int() and raise ValueError.
+        """
+        from metadarkmatter.external.kraken import ExtractKrakenReads
+
+        extractor = ExtractKrakenReads()
+        ExtractKrakenReads._executable_cache["extract_kraken_reads.py"] = Path(
+            "/usr/bin/extract_kraken_reads.py"
+        )
+
+        cmd = extractor.build_command(
+            kraken_output=Path("sample.kraken"),
+            kraken_report=Path("sample.kreport"),
+            reads_1=Path("sample_R1.fastq"),
+            output_1=Path("extracted_R1.fastq"),
+            taxid=[1224, 0],
+        )
+
+        t_index = cmd.index("-t")
+        assert cmd[t_index + 1 : t_index + 3] == ["1224", "0"]
+        assert not [arg for arg in cmd if " " in arg]
+
+    def test_include_parents_flag(self):
+        """--include-parents is passed through for higher-rank reads."""
+        from metadarkmatter.external.kraken import ExtractKrakenReads
+
+        extractor = ExtractKrakenReads()
+        ExtractKrakenReads._executable_cache["extract_kraken_reads.py"] = Path(
+            "/usr/bin/extract_kraken_reads.py"
+        )
+
+        cmd = extractor.build_command(
+            kraken_output=Path("sample.kraken"),
+            kraken_report=Path("sample.kreport"),
+            reads_1=Path("sample_R1.fastq"),
+            output_1=Path("extracted_R1.fastq"),
+            taxid=1224,
+            include_parents=True,
+        )
+
+        assert "--include-parents" in cmd
+
 
 class TestBowtie2CommandBuilding:
     """Tests for Bowtie2 command building."""

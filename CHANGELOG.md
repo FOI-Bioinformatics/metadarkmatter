@@ -10,6 +10,15 @@ Production-readiness and UX hardening pass.
 
 ### Added
 
+- `kraken2 extract --include-unclassified` (also
+  `mdm run pipeline --include-unclassified`) retains Kraken2-unclassified
+  reads (taxid 0), which frequently carry the novel-genus signal that the
+  family filter would otherwise discard, plus an `--include-parents`
+  passthrough for reads assigned at higher ranks. Both are opt-in; default
+  behaviour is unchanged. The bias is documented in
+  `docs/STATISTICAL_ASSUMPTIONS.md` section 12b.
+- `docs/FUNCTIONALITY_AUDIT.md` — functionality audit, gap analysis and
+  SWOT for the v0.2.0+ tree.
 - `metadarkmatter run pipeline` — single end-to-end orchestration command
   that chains download -> kraken2 extract -> align -> ANI -> classify ->
   report. Reuses the existing subcommands as steps, with a structured output
