@@ -27,6 +27,18 @@ Production-readiness and UX hardening pass.
   aligner's `--max-targets` / `--max-seqs` limit truncated the competitor
   set, which lowers placement uncertainty and biases calls towards novelty.
 
+### Changed
+
+- CI: macOS removed from the test matrix, which now runs Python 3.11 and
+  3.12 on Linux only. GitHub's macOS runner pool left these legs queued until
+  the cancellation timeout on four consecutive pull requests, never
+  dispatching them, so each PR needed a manual re-run; the same commits then
+  passed in under three minutes. `continue-on-error` was tried first and does
+  not apply to cancelled jobs, only to failed ones. The cost is that no
+  macOS-only regression is caught in CI, on what is the primary development
+  platform for this project; restore the leg once the runner pool is
+  dependable.
+
 ### Fixed
 
 - `extract_genome_from_protein_header` returned a contig name instead of the

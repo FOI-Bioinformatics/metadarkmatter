@@ -10,10 +10,27 @@ jobs:
   lint-type-test:
     name: lint+type+test (${{ matrix.os }}, py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    # macOS was removed from this matrix in 2026-12. GitHub's macOS runner
+    # pool left these legs queued until the cancellation timeout on four
+    # consecutive pull requests (#31, #32, #33, #34), each with
+    # started_at == created_at and zero steps executed, so every affected PR
+    # needed a manual `gh run rerun --failed`. On re-run the same commit
+    # passed in under three minutes every time: the code was never at fault.
+    #
+    # continue-on-error was tried first and does not help - it suppresses a
+    # job that FAILS, not one that is CANCELLED, so the check still went red
+    # while genuine test failures would have been hidden (see PR #34).
+    #
+    # The cost of removal is real: macOS is the primary development platform
+    # here, and nothing now catches a macOS-only regression before it reaches
+    # a developer's machine. Mitigations: the full suite is run locally on
+    # macOS before each push, and the code has no OS-specific branches beyond
+    # pathlib use. Restore the leg (`os: [ubuntu-latest, macos-latest]`) once
+    # the runner pool is dependable.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         python-version: ["3.11", "3.12"]
 
     steps:
