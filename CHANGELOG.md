@@ -27,6 +27,16 @@ Production-readiness and UX hardening pass.
   aligner's `--max-targets` / `--max-seqs` limit truncated the competitor
   set, which lowers placement uncertainty and biases calls towards novelty.
 
+### Changed
+
+- CI: the macOS / Python 3.11 matrix leg is non-blocking
+  (`continue-on-error`) and labelled `[non-blocking]`. GitHub's macOS runner
+  pool repeatedly left it queued until the cancellation timeout without
+  dispatching it, which reported as a failure and blocked merges on an
+  infrastructure problem. The combination remains covered by py3.11 on Linux
+  and py3.12 on macOS; a fault specific to that intersection would now go
+  unreported, so check the leg's own conclusion on macOS-specific changes.
+
 ### Fixed
 
 - `extract_genome_from_protein_header` returned a contig name instead of the

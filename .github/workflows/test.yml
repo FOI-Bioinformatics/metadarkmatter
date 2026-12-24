@@ -8,8 +8,23 @@ on:
 
 jobs:
   lint-type-test:
-    name: lint+type+test (${{ matrix.os }}, py${{ matrix.python-version }})
+    name: lint+type+test (${{ matrix.os }}, py${{ matrix.python-version }})${{ (matrix.os == 'macos-latest' && matrix.python-version == '3.11') && ' [non-blocking]' || '' }}
     runs-on: ${{ matrix.os }}
+    # The macOS py3.11 leg is non-blocking: GitHub's macOS runner pool has
+    # repeatedly left it queued until the 'cancelled' timeout without ever
+    # dispatching it (PRs #31, #32 and #33 each needed a manual re-run, with
+    # started_at == created_at and zero steps executed). The cancellation is
+    # reported as a failure, which blocked merges on an infrastructure
+    # problem rather than a code one.
+    #
+    # Caveat: this also masks a genuine py3.11-on-macOS regression, since
+    # continue-on-error reports the job as successful either way. The
+    # combination is still covered elsewhere - py3.11 on Linux and py3.12 on
+    # macOS both block - so only a fault specific to that intersection would
+    # slip through. Check this leg's actual conclusion before trusting a
+    # green run on macOS-specific changes, and drop the override if the
+    # runner pool recovers.
+    continue-on-error: ${{ matrix.os == 'macos-latest' && matrix.python-version == '3.11' }}
     strategy:
       fail-fast: false
       matrix:
