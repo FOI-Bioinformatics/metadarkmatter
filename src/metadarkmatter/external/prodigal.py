@@ -206,8 +206,12 @@ class Prodigal(ExternalTool):
         Prodigal headers look like:
             >contig_1 # 1 # 1374 # 1 # ID=1_1;partial=10;...
 
-        This reformats to:
-            >GCF_000123456.1|contig_1_1
+        where ID is {sequence_number}_{gene_number}. This reformats to
+        ``>{accession}|{contig}_{ID}``, so the example above becomes:
+            >GCF_000123456.1|contig_1_1_1
+
+        Headers that do not carry an ID field keep their first token:
+            >GCF_000123456.1|contig_1
 
         Args:
             input_file: Input Prodigal protein FASTA

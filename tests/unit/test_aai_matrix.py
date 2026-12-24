@@ -328,6 +328,32 @@ class TestHelperFunctions:
         genome = extract_genome_from_protein_header(header)
         assert genome == "GCF_000123456.1"
 
+    def test_extract_genome_from_protein_header_non_accession_prefix(self):
+        """A pipe prefix that is not an NCBI accession is still the genome."""
+        # metadarkmatter itself writes '>{genome}|{protein_id}' headers, and the
+        # genome need not be a GCF/GCA accession (custom assemblies, strain
+        # names). Taking the suffix instead silently attributes proteins to a
+        # contig name.
+        assert extract_genome_from_protein_header(">mygenome|contig_1_1_1") == "mygenome"
+        assert (
+            extract_genome_from_protein_header(">Francisella_SCHUS4|contig_1_1_1")
+            == "Francisella_SCHUS4"
+        )
+        assert extract_genome_from_protein_header(">my.genome.v2|scaffold7_1_3") == "my.genome.v2"
+
+    def test_extract_genome_from_protein_header_uniprot_tag(self):
+        """UniProt-style database tags are not genome names."""
+        # '>sp|P0A7Y4|RNPA_ECOLI': 'sp' is a database tag, not a genome, so the
+        # first field must not be taken as the genome accession.
+        genome = extract_genome_from_protein_header(">sp|P0A7Y4|RNPA_ECOLI")
+        assert genome != "sp"
+        assert genome == "RNPA_ECOLI"
+
+    def test_extract_genome_from_protein_header_trailing_separator(self):
+        """A legacy NCBI header ending in '|' must not yield an empty name."""
+        genome = extract_genome_from_protein_header(">gi|123|ref|NP_000001.1|")
+        assert genome == "NP_000001.1"
+
     def test_extract_genome_name_from_filename_full_ncbi(self):
         """Should extract genome from full NCBI filename."""
         path = Path("/data/GCF_000123456.1_ASM123v1_protein.faa")

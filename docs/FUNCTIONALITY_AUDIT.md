@@ -246,5 +246,17 @@ As of 2026-12-24:
   from a genuine ceiling, and it names the limit as the likely cause
   rather than asserting it. A genome-aware limit was not attempted.
 - Items 5 and 6 (benchmark breadth, comparator, real data): not started.
-- Item 7: the absolute path in `PRODUCTION_READINESS.md` is fixed. Manual
-  consolidation and the wrapper coverage holes remain.
+  Both need read corpora, which were not available at the time of writing.
+- Item 7: the absolute path in `PRODUCTION_READINESS.md` is fixed.
+  `external/prodigal.py` and `external/skani.py` are at 100% (from 16% and
+  62%); `external/ncbi_datasets.py` (44%), `cli/ani.py` (50%) and
+  `cli/validate.py` (58%) remain. Manual consolidation is untouched: it means
+  deleting or merging user-facing documents and needs a decision on which
+  survives.
+
+Writing the Prodigal tests surfaced one defect not in the findings above:
+`extract_genome_from_protein_header` mis-parsed `genome|protein_id` headers
+whose prefix was not an NCBI accession, returning a contig name as the genome.
+It has no caller in the shipped pipeline, so no released result is affected,
+but `concatenate_protein_files` writes exactly that header format, so a future
+caller would have inherited the bug. Fixed with the test.
