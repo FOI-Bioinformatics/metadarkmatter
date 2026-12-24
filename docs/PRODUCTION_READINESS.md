@@ -1,7 +1,7 @@
 # Production-Readiness Audit
 
-State of the codebase against the production-readiness plan committed
-to ``/Users/andreassjodin/.claude/plans/audit-the-current-version-abstract-thunder.md``.
+State of the codebase against the production-readiness plan agreed for
+the v0.2.0 audit (the plan itself was kept outside the repository).
 Target deployment context: **internal lab tool with reproducibility**
 (public PyPI release and public Docker image are explicitly out of
 scope).

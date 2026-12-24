@@ -1713,6 +1713,58 @@ class TestExtractNovelAdditional:
             content = read_ids.read_text()
             assert len(content.strip()) > 0
 
+    def test_extract_novel_read_ids_strip_mate_suffixes(self, cli_runner, temp_dir):
+        """Exported read IDs must match plain FASTQ headers (no /1, /2 suffix)."""
+        data = {
+            "read_id": ["frag_a/1", "frag_a/2", "frag_b/1", "frag_c/2"],
+            "best_match_genome": ["GCF_000123456.1"] * 4,
+            "taxonomic_call": ["Novel Species"] * 4,
+            "novelty_index": [8.0, 9.0, 10.0, 11.0],
+            "placement_uncertainty": [0.2, 0.3, 0.4, 0.5],
+            "top_hit_identity": [92.0, 91.0, 90.0, 89.0],
+        }
+        clf_path = temp_dir / "paired_classifications.csv"
+        pl.DataFrame(data).write_csv(clf_path)
+        output = temp_dir / "novel.csv"
+        read_ids = temp_dir / "read_ids.txt"
+
+        result = cli_runner.invoke(
+            app,
+            [
+                "score", "extract-novel",
+                "--classifications", str(clf_path),
+                "--output", str(output),
+                "--read-ids", str(read_ids),
+            ],
+        )
+
+        assert result.exit_code == 0
+        lines = read_ids.read_text().split()
+        # One entry per fragment, suffixes stripped so seqtk subseq matches.
+        assert lines == ["frag_a", "frag_b", "frag_c"]
+
+    def test_extract_novel_read_ids_single_end_unchanged(self, cli_runner, temp_dir):
+        """Single-end IDs carry no suffix and must pass through unaltered."""
+        clf_path = self._make_classification_file(temp_dir)
+        output = temp_dir / "novel.csv"
+        read_ids = temp_dir / "read_ids.txt"
+
+        result = cli_runner.invoke(
+            app,
+            [
+                "score", "extract-novel",
+                "--classifications", str(clf_path),
+                "--output", str(output),
+                "--read-ids", str(read_ids),
+            ],
+        )
+
+        assert result.exit_code == 0
+        lines = read_ids.read_text().split()
+        assert lines, "expected exported IDs"
+        assert all(line.startswith("read_") for line in lines)
+        assert len(lines) == len(set(lines))
+
     def test_extract_novel_high_novelty_warning(self, cli_runner, temp_dir):
         """High min-novelty should trigger warning."""
         clf_path = self._make_classification_file(temp_dir)

@@ -226,3 +226,25 @@ four-category descriptions noted at v0.2.0 have since been corrected.
 
 Items 1-4 are small and suitable for a patch release; 5 and 6 are what a
 publication would turn on.
+
+### Status of the recommendations
+
+As of 2026-12-24:
+
+- Item 1 (licence): done. All metadata states GPL-3.0-or-later.
+- Item 2 (Kraken2 retention): the `--include-unclassified` and
+  `--include-parents` flags are in place and the bias is documented
+  (`STATISTICAL_ASSUMPTIONS.md` section 12b). **The magnitude of the loss
+  is still unquantified**, which is the substantive half of this item.
+- Item 3 (`--read-ids` mate suffixes): done. The export writes one
+  suffix-free ID per fragment.
+- Item 4 (target-limit warning): done as a detector rather than a
+  configuration change. QC reports `max_hits_per_read` and
+  `saturated_read_fraction` and warns when an implausible share of reads
+  stop at the same high hit count. The alignment file does not record the
+  aligner's limit, so this is a heuristic: it cannot distinguish a limit
+  from a genuine ceiling, and it names the limit as the likely cause
+  rather than asserting it. A genome-aware limit was not attempted.
+- Items 5 and 6 (benchmark breadth, comparator, real data): not started.
+- Item 7: the absolute path in `PRODUCTION_READINESS.md` is fixed. Manual
+  consolidation and the wrapper coverage holes remain.

@@ -925,7 +925,7 @@ Extract candidate novel species or genera from classification results.
 |--------|-------|------|---------|-------------|
 | `--classifications` | `-c` | PATH | - | Path to classification results file (CSV or Parquet) (required) |
 | `--output` | `-o` | PATH | - | Output path for novel species candidates (CSV) (required) |
-| `--read-ids` | `-r` | PATH | - | Output path for read IDs only (for seqtk extraction) |
+| `--read-ids` | `-r` | PATH | - | Output path for read IDs only (for seqtk extraction); one suffix-free ID per fragment, so paired mates collapse to a single entry |
 | `--category` | `-t` | TEXT | all | Category to extract: 'species', 'genus', or 'all' (both) |
 | `--min-novelty` |  | FLOAT | - | Minimum novelty index threshold (overrides category defaults) |
 | `--max-uncertainty` |  | FLOAT | 2.0 | Maximum placement uncertainty (exclude ambiguous placements). Reads flagged `clade_novel_species` are exempt: their U reflects distant within-genus competitors, not uncertain novelty. |
