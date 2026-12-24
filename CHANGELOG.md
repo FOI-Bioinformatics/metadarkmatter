@@ -18,6 +18,9 @@ Production-readiness and UX hardening pass.
   are documented in `docs/STATISTICAL_ASSUMPTIONS.md` section 12b.
 - `docs/FUNCTIONALITY_AUDIT.md` - functionality audit, gap analysis and
   SWOT against `0e6d646`.
+- Tests for the Prodigal and skani wrappers, both of which were largely
+  uncovered (16% and 62%, now 100%). These construct the argv for external
+  tools, where a wrong flag changes results silently.
 - QC (`score classify --qc-output`) reports `max_hits_per_read` and
   `saturated_read_fraction`, and warns when an implausible share of reads
   stop at exactly the same high hit count. That pattern indicates the
@@ -26,6 +29,13 @@ Production-readiness and UX hardening pass.
 
 ### Fixed
 
+- `extract_genome_from_protein_header` returned a contig name instead of the
+  genome when a `genome|protein_id` header's prefix was not an NCBI accession
+  (custom assemblies, strain names), and an empty string for legacy NCBI
+  headers ending in `|`. Database source tags (`sp`, `tr`, `gi`, ...) are now
+  recognised explicitly instead of inferred from the accession pattern. The
+  function has no caller in the shipped pipeline, so no released result is
+  affected.
 - `score extract-novel --read-ids` exported mate-suffixed IDs (`read/1`,
   `read/2`) while suggesting `seqtk subseq`, which matches nothing because
   FASTQ headers carry no suffix. The export now writes one suffix-free ID

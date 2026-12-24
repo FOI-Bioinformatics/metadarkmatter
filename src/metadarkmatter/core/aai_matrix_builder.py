@@ -34,6 +34,13 @@ from metadarkmatter.core.genome_utils import is_hidden_file
 
 logger = logging.getLogger(__name__)
 
+# Pipe-separated source tags used by sequence databases. A header beginning
+# with one of these carries a database entry, not a genome accession, in its
+# first field (see extract_genome_from_protein_header).
+_DB_SOURCE_TAGS = frozenset(
+    {"sp", "tr", "gi", "ref", "gb", "emb", "dbj", "pir", "prf", "pdb", "tpg", "lcl"}
+)
+
 
 class AAIMatrix:
     """
@@ -285,14 +292,22 @@ def extract_genome_from_protein_header(header: str) -> str:
     # Get the ID portion (before first space)
     protein_id = header.split()[0] if header else ""
 
-    # Handle pipe-separated format: genome|protein_id
+    # Handle pipe-separated format: genome|protein_id. This is the format
+    # metadarkmatter writes itself (concatenate_protein_files, Prodigal
+    # headers rewritten by predict_with_prefix), where the genome is whatever
+    # the accession or file stem was and need not be an NCBI accession.
+    # Sequence databases use the same separator for a source tag instead
+    # (UniProt '>sp|P0A7Y4|RNPA_ECOLI', legacy NCBI '>gi|123|ref|NP_1.1|'),
+    # so those tags are excluded rather than treated as genome names.
     if "|" in protein_id:
         parts = protein_id.split("|")
-        # Check if first part looks like a genome accession
-        if re.match(r"^GC[AF]_\d+\.\d+", parts[0]):
+        if parts[0] and parts[0].lower() not in _DB_SOURCE_TAGS:
             return parts[0]
-        # Otherwise return second part's prefix
-        protein_id = parts[-1]
+        # A database tag: fall through on the last populated field, which
+        # carries the entry name. NCBI's legacy format ends in a separator
+        # ('>gi|123|ref|NP_1.1|'), so the final field can be empty.
+        populated = [part for part in parts if part]
+        protein_id = populated[-1] if populated else ""
 
     # Handle Prodigal format: genome_contig_proteinnum
     # e.g., GCF_000123456.1_1 or GCF_000123456.1_NZ_CP007557.1_1
