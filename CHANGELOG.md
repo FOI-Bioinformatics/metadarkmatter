@@ -18,9 +18,18 @@ Production-readiness and UX hardening pass.
   are documented in `docs/STATISTICAL_ASSUMPTIONS.md` section 12b.
 - `docs/FUNCTIONALITY_AUDIT.md` - functionality audit, gap analysis and
   SWOT against `0e6d646`.
+- QC (`score classify --qc-output`) reports `max_hits_per_read` and
+  `saturated_read_fraction`, and warns when an implausible share of reads
+  stop at exactly the same high hit count. That pattern indicates the
+  aligner's `--max-targets` / `--max-seqs` limit truncated the competitor
+  set, which lowers placement uncertainty and biases calls towards novelty.
 
 ### Fixed
 
+- `score extract-novel --read-ids` exported mate-suffixed IDs (`read/1`,
+  `read/2`) while suggesting `seqtk subseq`, which matches nothing because
+  FASTQ headers carry no suffix. The export now writes one suffix-free ID
+  per fragment, matching the built-in read extraction.
 - Licence metadata contradicted the `LICENSE` file: `pyproject.toml`, the
   README badge and the README licence section claimed MIT while `LICENSE`
   is GPL-3.0. All metadata now states GPL-3.0-or-later.

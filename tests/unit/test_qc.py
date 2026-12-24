@@ -198,6 +198,56 @@ class TestPreQC:
         assert qc.genome_coverage == 0.0
 
 
+    @staticmethod
+    def _alignment_df(hits_per_read: dict[str, int]) -> pl.DataFrame:
+        rows = []
+        for read, n in hits_per_read.items():
+            for i in range(n):
+                rows.append({
+                    "qseqid": read,
+                    "sseqid": f"contig{i}",
+                    "pident": 95.0,
+                    "length": 150,
+                    "genome_name": "GCF_000123456.1",
+                })
+        return pl.DataFrame(rows)
+
+    def test_target_limit_saturation_warning(self, ani_matrix, config):
+        """Many reads pinned at an identical high hit count should warn."""
+        # 60 reads with exactly 500 hits (the default --max-targets), 40 below.
+        hits = {f"sat{i}": 500 for i in range(60)}
+        hits.update({f"low{i}": 12 for i in range(40)})
+        raw_df = self._alignment_df(hits)
+
+        qc = compute_pre_qc(raw_df, raw_df, ani_matrix, config)
+
+        assert qc.max_hits_per_read == 500
+        assert qc.saturated_read_fraction == pytest.approx(0.6)
+        assert any("target limit" in w.lower() for w in qc.warnings)
+        assert qc.to_dict()["max_hits_per_read"] == 500
+
+    def test_no_saturation_warning_for_varied_hit_counts(self, ani_matrix, config):
+        """A natural spread of hit counts should not warn."""
+        hits = {f"read{i}": 100 + i for i in range(60)}
+        raw_df = self._alignment_df(hits)
+
+        qc = compute_pre_qc(raw_df, raw_df, ani_matrix, config)
+
+        assert qc.max_hits_per_read == 159
+        assert qc.saturated_read_fraction < 0.05
+        assert not any("target limit" in w.lower() for w in qc.warnings)
+
+    def test_no_saturation_warning_for_small_hit_counts(self, ani_matrix, config):
+        """A ceiling of a few hits is normal for small databases, not a limit."""
+        hits = {f"read{i}": 3 for i in range(60)}
+        raw_df = self._alignment_df(hits)
+
+        qc = compute_pre_qc(raw_df, raw_df, ani_matrix, config)
+
+        assert qc.max_hits_per_read == 3
+        assert not any("target limit" in w.lower() for w in qc.warnings)
+
+
 class TestPostQC:
     """Tests for compute_post_qc function."""
 

@@ -2206,8 +2206,24 @@ def extract_novel(
     if read_ids:
         out.print("\n[bold]Step 4:[/bold] Exporting read IDs...")
 
-        selected_df.select("read_id").write_csv(read_ids, include_header=False)
+        # Mates classified from a paired search carry /1 and /2 suffixes, which
+        # plain FASTQ headers do not, so seqtk would match nothing. Export the
+        # canonical ID once per fragment; a fragment is listed when either mate
+        # was selected, matching the behaviour of the read extraction below.
+        exported_ids: list[str] = []
+        seen_ids: set[str] = set()
+        for raw_id in selected_df["read_id"].to_list():
+            canonical = normalize_read_id(str(raw_id))
+            if canonical and canonical not in seen_ids:
+                seen_ids.add(canonical)
+                exported_ids.append(canonical)
+        read_ids.write_text("".join(f"{rid}\n" for rid in exported_ids))
         out.print(f"[green]Read IDs written to:[/green] {read_ids}")
+        if len(exported_ids) != selected_df.height:
+            out.print(
+                f"  [dim]{selected_df.height} selected reads collapsed to "
+                f"{len(exported_ids)} fragment IDs (mate suffixes removed).[/dim]"
+            )
         out.print(f"  [dim]Use with: seqtk subseq reads.fastq.gz {read_ids} > novel.fastq[/dim]")
 
     # Stream the original reads and write the selected records

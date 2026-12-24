@@ -16,6 +16,14 @@ if TYPE_CHECKING:
     from metadarkmatter.core.classification.ani_matrix import ANIMatrix
     from metadarkmatter.models.config import ScoringConfig
 
+# Target-limit saturation heuristic. Aligners cap the hits reported per query
+# (BLAST -max_target_seqs, MMseqs2 --max-seqs; both default to 500 here), and
+# the alignment file carries no record of the cap. A cap shows up as an
+# implausible number of reads stopping at exactly the same high hit count.
+# Below _SATURATION_MIN_HITS a shared ceiling is normal for a small database.
+_SATURATION_MIN_HITS = 20
+_SATURATION_MIN_FRACTION = 0.05
+
 
 @dataclass
 class QCMetrics:
@@ -33,6 +41,8 @@ class QCMetrics:
     mean_alignment_length: float = 0.0
     mean_identity: float = 0.0
     total_reads: int = 0
+    max_hits_per_read: int = 0
+    saturated_read_fraction: float = 0.0  # reads sitting exactly at that maximum
 
     # Post-classification metrics
     classification_counts: dict[str, int] = field(default_factory=dict)
@@ -57,6 +67,8 @@ class QCMetrics:
             "mean_alignment_length": round(self.mean_alignment_length, 1),
             "mean_identity": round(self.mean_identity, 2),
             "total_reads": self.total_reads,
+            "max_hits_per_read": self.max_hits_per_read,
+            "saturated_read_fraction": round(self.saturated_read_fraction, 4),
             "classification_counts": self.classification_counts,
             "low_confidence_fraction": round(self.low_confidence_fraction, 4),
             "ambiguous_fraction": round(self.ambiguous_fraction, 4),
@@ -114,6 +126,15 @@ def compute_pre_qc(
         single_hit_count = reads_per_hit.filter(pl.col("len") == 1).height
         qc.single_hit_fraction = single_hit_count / max(1, qc.total_reads)
 
+    # Target-limit saturation, measured on the raw alignments: quality filters
+    # remove hits and would mask the aligner's own ceiling.
+    if not raw_df.is_empty() and "qseqid" in raw_df.columns:
+        raw_hits = raw_df.group_by("qseqid").len()
+        qc.max_hits_per_read = int(cast(int, raw_hits["len"].max() or 0))
+        if qc.max_hits_per_read > 0:
+            at_max = raw_hits.filter(pl.col("len") == qc.max_hits_per_read).height
+            qc.saturated_read_fraction = at_max / max(1, raw_hits.height)
+
     # Alignment statistics
     if not filtered_df.is_empty():
         if "length" in filtered_df.columns:
@@ -141,6 +162,19 @@ def compute_pre_qc(
             f"High single-hit fraction ({qc.single_hit_fraction:.0%}): "
             f"most reads align to only one genome. "
             f"Placement uncertainty will be inferred rather than measured for most reads."
+        )
+
+    if (
+        qc.max_hits_per_read >= _SATURATION_MIN_HITS
+        and qc.saturated_read_fraction >= _SATURATION_MIN_FRACTION
+    ):
+        qc.warnings.append(
+            f"Possible alignment target limit reached: "
+            f"{qc.saturated_read_fraction:.0%} of reads have exactly "
+            f"{qc.max_hits_per_read} hits. If this equals the aligner's "
+            f"--max-targets / --max-seqs setting, competing genomes were "
+            f"discarded, which lowers placement uncertainty and biases calls "
+            f"towards novelty. Re-run the alignment with a higher limit."
         )
 
     if qc.mean_identity < 80.0 and not filtered_df.is_empty():
