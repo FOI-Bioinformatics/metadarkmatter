@@ -29,13 +29,15 @@ Production-readiness and UX hardening pass.
 
 ### Changed
 
-- CI: the macOS / Python 3.11 matrix leg is non-blocking
-  (`continue-on-error`) and labelled `[non-blocking]`. GitHub's macOS runner
-  pool repeatedly left it queued until the cancellation timeout without
-  dispatching it, which reported as a failure and blocked merges on an
-  infrastructure problem. The combination remains covered by py3.11 on Linux
-  and py3.12 on macOS; a fault specific to that intersection would now go
-  unreported, so check the leg's own conclusion on macOS-specific changes.
+- CI: macOS removed from the test matrix, which now runs Python 3.11 and
+  3.12 on Linux only. GitHub's macOS runner pool left these legs queued until
+  the cancellation timeout on four consecutive pull requests, never
+  dispatching them, so each PR needed a manual re-run; the same commits then
+  passed in under three minutes. `continue-on-error` was tried first and does
+  not apply to cancelled jobs, only to failed ones. The cost is that no
+  macOS-only regression is caught in CI, on what is the primary development
+  platform for this project; restore the leg once the runner pool is
+  dependable.
 
 ### Fixed
 
